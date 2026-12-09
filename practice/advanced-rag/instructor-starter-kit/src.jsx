@@ -251,6 +251,18 @@ function AgentPanel() {
   );
 }
 
+// 답변 문자열을 문단으로 나누고 **굵게** 표시만 처리한다 (HTML은 넣지 않으므로 안전하다).
+function renderAnswer(text) {
+  return String(text).split('\n').filter((line) => line.trim() !== '').map((line, i) => (
+    <p key={i} style={{ margin: '6px 0', lineHeight: 1.6 }}>
+      {line.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+        part.startsWith('**') && part.endsWith('**') && part.length > 4
+          ? <strong key={j}>{part.slice(2, -2)}</strong>
+          : <React.Fragment key={j}>{part}</React.Fragment>)}
+    </p>
+  ));
+}
+
 function App() {
   const [question, setQuestion] = useState('');
   const [live, setLive] = useState(false);
@@ -270,7 +282,7 @@ function App() {
 
   return (
     <main style={{ maxWidth: 720, margin: '40px auto', padding: 24, fontFamily: 'system-ui' }}>
-      <h1>산업안전 AI — 강사용 PoC</h1>
+      <h1 style={{ color: '#0f4c81', borderBottom: '4px solid #f59e0b', paddingBottom: 8 }}>산업안전 AI — RAG 실습 (ax2_tladntjq1_lgtm)</h1>
       <p>교육용 파일럿 · 현장 안전 판단을 대체하지 않습니다.</p>
       <form onSubmit={ask}>
         <textarea required maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} style={{ width: '100%' }} />
@@ -286,9 +298,23 @@ function App() {
         <section>
           <p id="status" role="status" data-kind={result.kind} data-http-status={result.status ?? ''}
              style={{ fontWeight: 600, color: result.ok ? '#14532d' : '#991b1b' }}>
+            {result.body?.mode && (
+              <span id="mode-badge" data-mode={result.body.mode}
+                    style={{ display: 'inline-block', marginRight: 8, padding: '2px 8px', borderRadius: 4, fontSize: 12,
+                             color: '#fff', background: result.body.mode === 'LIVE' ? '#b45309' : '#64748b' }}>
+                {result.body.mode}
+              </span>
+            )}
             {statusLine(result)}
             {result.traceId ? ` · trace_id=${result.traceId}` : ''}
           </p>
+          {result.body?.answer && (
+            <section id="answer" aria-label="답변"
+                     style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 6, padding: '8px 16px' }}>
+              <h2 style={{ fontSize: 18, color: '#0f4c81' }}>답변</h2>
+              {renderAnswer(result.body.answer)}
+            </section>
+          )}
           {(result.body?.materials ?? []).filter((m) => m.material === 'synthetic').length > 0 && (
             <p id="material-notice" role="note" style={{ background: '#fef3c7', padding: '0.5rem', fontWeight: 600 }}>
               합성 교육 자료를 근거로 한 답변입니다. 실제 법령이나 산업안전 기준이 아닙니다.
@@ -297,7 +323,36 @@ function App() {
               ))}
             </p>
           )}
-          {result.body !== null && <pre id="body" style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(result.body, null, 2)}</pre>}
+          <section id="sources" aria-label="검색 근거">
+            <h2 style={{ fontSize: 18, color: '#0f4c81' }}>검색 근거 (Top-K 후보)</h2>
+            {(result.body?.sources ?? []).length === 0 ? (
+              <p id="sources-empty">검색된 근거가 없습니다. (MOCK이거나 근거가 없어 보류)</p>
+            ) : (
+              <table id="sources-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+                <thead>
+                  <tr style={{ background: '#0f4c81', color: '#fff' }}><th>순위</th><th>문서</th><th>쪽</th><th>유사도</th><th>청크 ID</th></tr>
+                </thead>
+                <tbody>
+                  {result.body.sources.map((s, i) => (
+                    <tr key={s.id}>
+                      <td>{i + 1}</td>
+                      <td>{s.source}</td>
+                      <td>{s.page}</td>
+                      <td>{typeof s.similarity === 'number' ? s.similarity.toFixed(4) : '-'}</td>
+                      <td title={s.id}>{s.id.length > 16 ? `…${s.id.slice(-8)}` : s.id}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <p style={{ fontSize: 12, color: '#555' }}>유사도는 질문과 얼마나 비슷한지를 나타내는 점수이며, 정답일 확률이 아닙니다.</p>
+          </section>
+          {result.body !== null && (
+            <details id="raw-response">
+              <summary style={{ cursor: 'pointer', color: '#0f4c81' }}>원본 응답 보기 (JSON)</summary>
+              <pre id="body" style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(result.body, null, 2)}</pre>
+            </details>
+          )}
         </section>
       )}
       <AgentPanel />
