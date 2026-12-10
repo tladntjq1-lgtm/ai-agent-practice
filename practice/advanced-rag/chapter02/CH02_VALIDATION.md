@@ -30,7 +30,7 @@
 | S14 | 수정 전 회귀 | pip check OK, pytest 350 passed, health ok/instructor-poc, MOCK 법령→regulation·예방→prevention, 보류, sources {}, usage 0/0 (로컬 :8010) | 예 | MOCK · 0 | PASS (로컬). Vercel Preview 재확인 NOT_RUN |
 | B5 | 기존 RAG에 LCEL 연결 | 아래 참고. 테스트 6종 + MOCK 계약 PASS | — | 0 · 0 | PASS (FIXTURE/MOCK). LIVE NOT_RUN |
 | B6 | 수정 후 회귀 | pytest 352 passed, 8 skipped. MOCK 두 질문 기존 필드 동일 + 추가 필드(abstained/cited_ids/validation/chain) | 예 | MOCK · 0 | PASS (로컬). Preview 배포 NOT_RUN |
-| Q | 이해도 평가 | — | — | — | NOT_RUN |
+| Q | 이해도 평가 | 1~10 답변 작성 (아래) | — | 0 · 0 | 작성 완료 |
 
 ## B5 변경 요약 (`practice/advanced-rag/chapter02`)
 
@@ -56,3 +56,16 @@
 | case_id | 단계 | PASS/FAIL | 측정 ms (B3, 지연 50ms) | Run ID |
 |---|---|---|---|---|
 | SYN-01 | prompt → model → parser | PASS | invoke 1건 ≈ 50.8 (invoke x3 중앙값 152.48 ÷ 3) | 01a25ebc-15be-73ae-b871-0b53b1738f2a |
+
+## Q 이해도 평가 (1~10)
+
+1. **System·Human·AI 메시지** — System은 개발자가 만드는 규칙(역할·금지사항·출력 형식), Human은 사용자 질문과 근거 같은 입력, AI는 모델이 만든 응답이다. S02에서 system/human 두 역할이 분리되는 것을, S04에서 가상 모델의 AI 응답("8개")을 확인했다.
+2. **Template·ChatPromptValue·context** — Template은 `{question}` 같은 빈칸이 있는 틀이고, 값을 채워 넣으면 모델에 보낼 완성본인 ChatPromptValue가 된다. context는 그 빈칸에 들어가는 데이터(검색 근거)일 뿐 지시가 아니다. S03에서 human 부분만 바뀌고, 변수가 빠지면 `KeyError missing {'question'}`이 나는 것을 확인했다.
+3. **Runnable과 `|`** — Runnable은 invoke/batch/stream을 같은 방식으로 지원하는 실행 단위이고, `|`는 앞 단계 출력을 다음 단계 입력으로 넘겨 RunnableSequence를 만든다. S05에서 dict → ChatPromptValue → AIMessage → 문자열(TextAccessor)로 자료형이 바뀌는 것을 확인했다.
+4. **직접 Python과 같은 결과의 의미** — LCEL로 바꿔도 같은 입력에 같은 출력이 나온다는 것(리팩터링이 동작을 바꾸지 않음)을 증명한다. 답이 사실인지, 실제 모델에서도 같은지는 증명하지 않는다. 근거는 S07의 세 쌍 동일(8개 / 10개 / 보류)이다.
+5. **세 가지 검증** — JSON 형식 검증은 필드와 타입이 맞는지, 출처 계약 검증은 출처 ID가 이번 검색 후보 안에 있는지, 의미 근거 검증은 답 내용이 근거와 실제로 맞는지를 본다. "99개"는 형식과 출처가 모두 맞아 통과하지만 근거(8개)와 다르므로, 스키마 PASS가 정답 PASS가 아니라는 것을 보여 준다. 근거는 S09의 C 사례(수용·불일치)와 B1의 UNKNOWN_SOURCE_REJECTED이다.
+6. **어댑터** — 모델(제공자)마다 다른 원시 출력을 같은 형식으로 바꿔서 뒤 단계 코드를 그대로 쓰게 해 준다. 다만 답의 정확도, 구조화 출력·도구 호출 지원 여부, 비용과 지연은 보장하지 않는다. S10에서 두 어댑터가 모두 `8개`로 같은 결과를 냈다.
+7. **batch와 async** — batch는 여러 입력을 `max_concurrency` 한도 안에서 묶어 처리하고, async는 이벤트 루프에서 대기 시간을 겹쳐 기다린다. 대기가 0이면 겹칠 대기가 없는데 스레드와 루프를 준비하는 비용만 생겨서 더 느리다. B3 지연 0ms에서 invoke 0.63 < batch 1.83 < async 1.90ms, 지연 50ms에서 152 > 103 > 62ms로 확인했다.
+8. **stream 조각** — 항상 토큰은 아니다. 이번 실습은 RunnableGenerator로 글자를 나눈 조각('8', '개')이다. 사용자가 처음 무언가를 보는 시간(첫 조각)과 작업이 끝나는 시간(전체)은 다른 지표라서 따로 잰다. B3에서 첫 조각 51.05ms, 전체 63.93ms였다.
+9. **워밍업과 반복** — 첫 실행에는 모듈 로딩과 초기화 비용이 섞이고, 한 번 잰 값은 흔들리기 때문이다. 반복해서 중앙값·최소·최대를 봐야 공정하게 비교할 수 있다. B3에서 warmup 0으로 재면 invoke max가 165.54ms로 튀었고, warmup 2에서는 153.06ms였다.
+10. **MOCK 회귀의 한계와 LIVE 전 조건** — MOCK은 검색과 모델 호출 없이 정해진 보류 응답만 돌려주므로, 응답 형식과 분기가 유지되는지만 증명한다. DB 연결이나 답변 품질은 증명하지 않는다. LIVE 전에는 튜터 승인(모델·키·예산·전송 범위), 사전 검증 PASS(키 SET, 모델 이름, tracing OFF), 호출 한도·시간 제한·재시도 0, 개인 계정·스키마 확인이 필요하다. 근거는 S14/B6의 MOCK 결과(sources {}, usage 0/0)와 B2 preflight이다.
