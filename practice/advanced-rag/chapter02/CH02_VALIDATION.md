@@ -4,7 +4,7 @@
 - 작업 폴더: `practice/advanced-rag/chapter02` (Starter Kit 복사본. Starter Kit 자체는 수정하지 않음)
 - Python 3.12.10 · langchain-core 1.9.0 · pydantic 2.14.4 · langchain-openai 1.8.6 (Starter Kit `.venv`)
 - 실행 일시: 2026-12-10 · LIVE 승인 범위: B2(gpt-6-luna 1회, 합성 근거) · B4(개인 LangSmith 프로젝트, 합성 CHAIN Trace 1회). B5 LIVE는 미실행
-- 확장 실습 파일: `book/lessons/advanced-rag/chapter02/lesson17_extension.py`·`test_lesson17_extension.py`를 강의안 부록 A 원문으로 교체(공개 저장소 버전에 preflight/live/trace/--delay-ms가 없었음)
+- 확장 실습 파일: 처음엔 강의안 부록 A 원문으로 실행(B2·B3·B4·S13 21건). 이후 튜터 저장소 최신본(PR #68·#69, `lesson17_extension.py` 225줄)을 병합해 교체함
 - 비밀키·연결 문자열·문서 본문·모델 원문 응답은 기록하지 않음
 
 | ID | 작업 | 실제 결과 요약 | 예상과 일치 | 외부 호출 · DB 쓰기 | 판정 |
@@ -77,3 +77,12 @@
 - MOCK 법령 → 200, regulation, 보류, sources [], usage 0/0 · MOCK 예방 → 200, prevention, 보류, sources [], usage 0/0
 - 응답에 `chain`·`abstained` 필드가 없음 → 이 Vercel 프로젝트는 `instructor-starter-kit` 폴더를 배포함. 즉 이 Preview는 **기존 서비스 회귀 증거**이고, chapter02의 B5 변경은 배포되지 않음(Preview 배포: NOT_RUN, 루트 폴더 변경은 튜터 확인 필요)
 - MOCK 성공은 Vercel→Supabase 실제 연결 증거가 아님
+
+## 튜터 최신본(225줄) 반영 후 재확인 (2026-12-10)
+
+- upstream PR #68(사전 검증·LIVE·Trace), #69(#67 수량 채점 수정: 문자열 완전 일치 대신 `synthetic_factual_check`로 수량 표현 허용·모호/오답 거부) 병합
+- `python -m unittest test_lesson17_lab test_lesson17_extension` → Ran 20, OK
+- offline: 정상 답변 / UNKNOWN_SOURCE_REJECTED / 빈 근거 보류 (외부 호출 0)
+- measure(최신본은 1회 측정, `--delay-ms` 없음): invoke 13.58 / batch 2.42 / async 3.47 ms, stream 첫 조각 0.44 / 전체 0.46 ms, 모두 match True
+- preflight: OPENAI_API_KEY set, CHAT_MODEL gpt-6-luna, tracing OFF, base_url default → PREFLIGHT PASS (network 0)
+- B2 LIVE는 다시 호출하지 않음(이전 1회 호출 PASS, 답이 정확히 "8개"라 새 채점 방식으로도 통과 조건)
