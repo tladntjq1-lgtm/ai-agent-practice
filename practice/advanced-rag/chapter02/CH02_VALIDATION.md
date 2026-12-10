@@ -69,3 +69,11 @@
 8. **stream 조각** — 항상 토큰은 아니다. 이번 실습은 RunnableGenerator로 글자를 나눈 조각('8', '개')이다. 사용자가 처음 무언가를 보는 시간(첫 조각)과 작업이 끝나는 시간(전체)은 다른 지표라서 따로 잰다. B3에서 첫 조각 51.05ms, 전체 63.93ms였다.
 9. **워밍업과 반복** — 첫 실행에는 모듈 로딩과 초기화 비용이 섞이고, 한 번 잰 값은 흔들리기 때문이다. 반복해서 중앙값·최소·최대를 봐야 공정하게 비교할 수 있다. B3에서 warmup 0으로 재면 invoke max가 165.54ms로 튀었고, warmup 2에서는 153.06ms였다.
 10. **MOCK 회귀의 한계와 LIVE 전 조건** — MOCK은 검색과 모델 호출 없이 정해진 보류 응답만 돌려주므로, 응답 형식과 분기가 유지되는지만 증명한다. DB 연결이나 답변 품질은 증명하지 않는다. LIVE 전에는 튜터 승인(모델·키·예산·전송 범위), 사전 검증 PASS(키 SET, 모델 이름, tracing OFF), 호출 한도·시간 제한·재시도 0, 개인 계정·스키마 확인이 필요하다. 근거는 S14/B6의 MOCK 결과(sources {}, usage 0/0)와 B2 preflight이다.
+
+## Vercel Preview 확인 (2026-12-10, PR #1 자동 배포)
+
+- URL: `ai-agent-practice-ws-git-ch02-lcel-integration-kant-01.vercel.app` (Vercel 보호 유지, 로그인한 브라우저로 확인) · 커밋 ddc179b · 상태 Ready ("Deployment has completed")
+- health: `{"status":"ok","mode":"instructor-poc"}`
+- MOCK 법령 → 200, regulation, 보류, sources [], usage 0/0 · MOCK 예방 → 200, prevention, 보류, sources [], usage 0/0
+- 응답에 `chain`·`abstained` 필드가 없음 → 이 Vercel 프로젝트는 `instructor-starter-kit` 폴더를 배포함. 즉 이 Preview는 **기존 서비스 회귀 증거**이고, chapter02의 B5 변경은 배포되지 않음(Preview 배포: NOT_RUN, 루트 폴더 변경은 튜터 확인 필요)
+- MOCK 성공은 Vercel→Supabase 실제 연결 증거가 아님
