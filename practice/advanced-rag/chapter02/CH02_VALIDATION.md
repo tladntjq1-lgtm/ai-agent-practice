@@ -3,7 +3,8 @@
 - 개인 Fork: tladntjq1-lgtm/ai-agent-practice · 브랜치 `ch02-lcel-integration` (day1-ui + upstream ea5f1bf)
 - 작업 폴더: `practice/advanced-rag/chapter02` (Starter Kit 복사본. Starter Kit 자체는 수정하지 않음)
 - Python 3.12.10 · langchain-core 1.9.0 · pydantic 2.14.4 · langchain-openai 1.8.6 (Starter Kit `.venv`)
-- 실행 일시: 2026-12-10 · LIVE 승인 범위: 없음 (이번 기록의 외부 모델 호출 0)
+- 실행 일시: 2026-12-10 · LIVE 승인 범위: B2(gpt-6-luna 1회, 합성 근거) · B4(개인 LangSmith 프로젝트, 합성 CHAIN Trace 1회). B5 LIVE는 미실행
+- 확장 실습 파일: `book/lessons/advanced-rag/chapter02/lesson17_extension.py`·`test_lesson17_extension.py`를 강의안 부록 A 원문으로 교체(공개 저장소 버전에 preflight/live/trace/--delay-ms가 없었음)
 - 비밀키·연결 문자열·문서 본문·모델 원문 응답은 기록하지 않음
 
 | ID | 작업 | 실제 결과 요약 | 예상과 일치 | 외부 호출 · DB 쓰기 | 판정 |
@@ -20,12 +21,12 @@
 | S09 | Pydantic 실패 사례 | A 수용·일치, B 거부(sources missing, abstained bool_type), C 수용·불일치 | 예 | 0 · 0 | PASS |
 | S10 | 모델 어댑터 | 공개 저장소 버전 출력은 `8개` / `8개` 두 줄 (강의안의 Provider A/B 상세 출력은 아직 미배포) | 부분 | 0 · 0 | PASS (현 버전 기준) |
 | B1 | 근거 포함 체인 | 정상 답변, UNKNOWN_SOURCE_REJECTED, 빈 근거 보류 | 예 | 0 · 0 | PASS |
-| B2 | 실제 Chat Model 구조화 출력 | 미승인 (12/09 별도 LIVE 2회 기록은 강의안 B2 방식 아님) | — | 0 · 0 | HOLD |
+| B2 | 실제 Chat Model 구조화 출력 | preflight PASS(키 SET, CHAT_MODEL gpt-6-luna, tracing OFF, base_url default) → live 1회: 구조화 출력 수신, sources [FALL-01], synthetic factual check True, 종료 코드 0, 약 4.2초. usage·비용은 제공자 콘솔에서 확인 필요 | 예 | 모델 1 (재시도 0) · 0 | LIVE: PASS |
 | S11 | batch | 3건, 순서 보존 | 예 | 0 · 0 | PASS |
 | S12 | async / stream | async 3건, stream '8' '개' 2조각 | 예 | 0 · 0 | PASS |
-| B3 | 실행 방식 측정 | 공개 버전은 1회 측정만 지원(`--delay-ms` 없음): invoke 14.4ms, batch 2.7ms, async 3.1ms, stream 첫 조각 0.40 / 전체 0.43ms, 모두 match True | 부분 | 0 · 0 | PASS (현 버전 기준) |
-| S13 | 자동 테스트 | test_lesson17_lab + test_lesson17_extension: Ran 12, OK (공개 버전 테스트 수) | 부분 | 0 · 0 | PASS |
-| B4 | LangSmith Trace | 미승인 | — | 0 · 0 | HOLD |
+| B3 | 실행 방식 측정 | 지연 50ms(warmup 2, repeat 5): invoke x3 152.48 (152.32~153.06), batch(c=2) 103.05 (102.77~104.57), async x3 61.69 (61.19~62.53), stream 첫 조각 51.05 / 전체 63.93, 2조각. 지연 0ms: invoke 0.63, batch 1.83, async 1.90, stream 0.28/0.30. repeat 10·warmup 0: invoke max 165.54로 첫 실행이 섞임. 모든 match True. 해석: 대기가 있을 때만 동시 실행 이득(≈3×/2×/1×50ms), 대기 0이면 준비 비용 때문에 batch·async가 더 느림 | 예 | 0 · 0 | PASS |
+| S13 | 자동 테스트 | test_lesson17_lab 8건(공개 버전, 어댑터 2건 미포함) + test_lesson17_extension 13건(부록 A) = Ran 21, OK. 강의안 22건과 차이는 lab 테스트 버전 차이 | 부분 | 0 · 0 | PASS |
+| B4 | LangSmith Trace | preflight PASS(프로젝트 ax2_tladntjq1_lgtm, AGENT_* 없음) → trace 1회 출력 8개. Run ID 01a25ebc-15be-73ae-b871-0b53b1738f2a (ch02-synthetic-lcel, success), 하위 단계 ChatPromptTemplate → mock_model → StrOutputParser. 실행 뒤 LANGSMITH_PROJECT/TRACING 변수 원래 값(비어 있음)으로 복구 확인. 합성 모델이라 토큰·비용 없음 | 예 | Trace 1 · 0 | PASS |
 | S14 | 수정 전 회귀 | pip check OK, pytest 350 passed, health ok/instructor-poc, MOCK 법령→regulation·예방→prevention, 보류, sources {}, usage 0/0 (로컬 :8010) | 예 | MOCK · 0 | PASS (로컬). Vercel Preview 재확인 NOT_RUN |
 | B5 | 기존 RAG에 LCEL 연결 | 아래 참고. 테스트 6종 + MOCK 계약 PASS | — | 0 · 0 | PASS (FIXTURE/MOCK). LIVE NOT_RUN |
 | B6 | 수정 후 회귀 | pytest 352 passed, 8 skipped. MOCK 두 질문 기존 필드 동일 + 추가 필드(abstained/cited_ids/validation/chain) | 예 | MOCK · 0 | PASS (로컬). Preview 배포 NOT_RUN |
@@ -49,3 +50,9 @@
   - `tests/test_regressions.py` 503 로그 테스트 2건: 실패 지점을 `graph.invoke` → `retrieve`로 바꾸고 LIVE 한도 1 설정(의도 동일)
   - `tests/test_gate_c_remediation.py` r10~r14(8건): Starter Kit의 service_role 하이브리드/legacy RPC 경로 전용이라 skip(사유 명시). Starter Kit 폴더에서는 그대로 실행됨
 - 의미 근거 검증은 자동화하지 않음(`semantic_grounding: NOT_VERIFIED`, 수동 대조 필요)
+
+## B4 로컬 기록과 대조
+
+| case_id | 단계 | PASS/FAIL | 측정 ms (B3, 지연 50ms) | Run ID |
+|---|---|---|---|---|
+| SYN-01 | prompt → model → parser | PASS | invoke 1건 ≈ 50.8 (invoke x3 중앙값 152.48 ÷ 3) | 01a25ebc-15be-73ae-b871-0b53b1738f2a |
